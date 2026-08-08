@@ -12,10 +12,10 @@ services:
       HUGGING_FACE_HUB_CACHE: /models/huggingface/hub
       HF_TOKEN: ${HF_TOKEN:-}
       VLLM_USE_DEEP_GEMM: "0"
+      VLLM_USE_FLASHINFER_SAMPLER: "1"
       OMP_NUM_THREADS: "4"
     gpus: all
     ipc: host
-    shm_size: "16gb"
     command:
       - ${VLLM_MODEL:-/models/QuantTrio/Qwen3.6-35B-A3B-AWQ}
       - --served-model-name
@@ -24,17 +24,25 @@ services:
       - "0.0.0.0"
       - --tensor-parallel-size
       - "2"
+      - --disable-custom-all-reduce
       - --port
       - "8000"
       - --dtype
       - auto
+      - --kv-cache-dtype
+      - "auto"
       - --max-model-len
-      - ${VLLM_MAX_MODEL_LEN:-8192}
+      - ${VLLM_MAX_MODEL_LEN:-60000}
       - --gpu-memory-utilization
-      - ${VLLM_GPU_MEMORY_UTILIZATION:-0.95}
+      - ${VLLM_GPU_MEMORY_UTILIZATION:-0.92}
       - --max-num-seqs
-      - ${VLLM_MAX_NUM_SEQS:-1}
-      - --enforce-eager
+      - ${VLLM_MAX_NUM_SEQS:-16}
+      - --max-num-batched-tokens
+      - ${VLLM_MAX_NUM_BATCHED_TOKENS:-8192}
+      - --enable-prefix-caching
+      - --enable-chunked-prefill
+      - --attention-backend
+      - FLASHINFER
       - --language-model-only
       - --trust-remote-code
       - --enable-auto-tool-choice
