@@ -9,7 +9,7 @@ if [[ -f "${ROOT}/.env" ]]; then
   set +a
 fi
 
-MODELS_DIR="${MODELS_DIR:-/home/jason/Models}"
+MODELS_DIR="${MODELS_DIR:-${ROOT}/models}"
 MODEL_ID="${VLLM_MODEL_ID:-QuantTrio/Qwen3.6-35B-A3B-AWQ}"
 DEST="${MODELS_DIR}/${MODEL_ID}"
 API_URL="https://huggingface.co/api/models/${MODEL_ID}/tree/main?recursive=1"

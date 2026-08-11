@@ -6,7 +6,7 @@ services:
     ports:
       - "${VLLM_PORT:-8000}:8000"
     volumes:
-      - ${MODELS_DIR:-/home/jason/Models}:/models
+      - ${MODELS_DIR:-./models}:/models
     environment:
       HF_HOME: /models/huggingface
       HUGGING_FACE_HUB_CACHE: /models/huggingface/hub

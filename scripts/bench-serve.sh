@@ -17,7 +17,7 @@ BASE_URL="${VLLM_BENCH_BASE_URL:-http://127.0.0.1:${PORT}}"
 MODEL="${VLLM_SERVED_NAME:-Qwen3.6-35B-A3B}"
 # Local weights path *inside* the container (same layout as the Compose server).
 TOKENIZER="${VLLM_MODEL:-/models/QuantTrio/Qwen3.6-35B-A3B-AWQ}"
-MODELS_DIR="${MODELS_DIR:-/home/jason/Models}"
+MODELS_DIR="${MODELS_DIR:-${ROOT}/models}"
 INPUT_LEN="${VLLM_BENCH_INPUT_LEN:-512}"
 OUTPUT_LEN="${VLLM_BENCH_OUTPUT_LEN:-256}"
 NUM_PROMPTS="${VLLM_BENCH_NUM_PROMPTS:-500}"
