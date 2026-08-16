@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LLVM · Benchmarks</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f3efe6;
+      --bg-accent: #e7efe8;
+      --ink: #1a2421;
+      --muted: #5c6b64;
+      --line: #c8d0c9;
+      --card: rgba(255, 252, 246, 0.82);
+      --teal: #0f7a65;
+      --teal-deep: #0a5547;
+      --amber: #c45c26;
+      --slate: #3d4f5f;
+      --shadow: 0 18px 40px rgba(26, 36, 33, 0.08);
+      --radius: 14px;
+      --font: "DM Sans", system-ui, sans-serif;
+      --mono: "IBM Plex Mono", ui-monospace, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font);
+      color: var(--ink);
+      background:
+        radial-gradient(ellipse 80% 50% at 10% -10%, #d7ebe3 0%, transparent 55%),
+        radial-gradient(ellipse 60% 40% at 100% 0%, #f0e0cf 0%, transparent 50%),
+        linear-gradient(165deg, var(--bg) 0%, var(--bg-accent) 100%);
+      background-attachment: fixed;
+    }
+
+    .wrap {
+      width: min(1200px, calc(100% - 2rem));
+      margin: 0 auto;
+      padding: 2.5rem 0 4rem;
+    }
+
+    header {
+      display: grid;
+      gap: 0.75rem;
+      margin-bottom: 2rem;
+      animation: rise 0.7s ease both;
+    }
+
+    .brand {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--teal);
+      font-weight: 500;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(2rem, 4vw, 2.75rem);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+    }
+
+    .lede {
+      margin: 0;
+      max-width: 38rem;
+      color: var(--muted);
+      font-size: 1.05rem;
+      line-height: 1.55;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: end;
+      margin-bottom: 1.5rem;
+      padding: 1rem 1.15rem;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(8px);
+      animation: rise 0.8s ease 0.05s both;
+    }
+
+    .field {
+      display: grid;
+      gap: 0.35rem;
+      min-width: 10rem;
+      flex: 1;
+    }
+
+    .field label {
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    select, button, .file-btn {
+      font: inherit;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      padding: 0.55rem 0.75rem;
+    }
+
+    select:focus, button:focus-visible, .file-btn:focus-visible {
+      outline: 2px solid color-mix(in srgb, var(--teal) 55%, white);
+      outline-offset: 2px;
+    }
+
+    button, .file-btn {
+      cursor: pointer;
+      background: var(--teal);
+      color: #f7fffb;
+      border-color: var(--teal-deep);
+      font-weight: 600;
+      white-space: nowrap;
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+
+    button:hover, .file-btn:hover {
+      background: var(--teal-deep);
+      transform: translateY(-1px);
+    }
+
+    button.ghost {
+      background: transparent;
+      color: var(--teal-deep);
+      border-color: color-mix(in srgb, var(--teal) 35%, var(--line));
+    }
+
+    .file-btn { display: inline-flex; align-items: center; }
+    .file-btn input { display: none; }
+
+    .status {
+      margin: 0 0 1.25rem;
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      color: var(--muted);
+      animation: rise 0.8s ease 0.1s both;
+    }
+
+    .status.error { color: var(--amber); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 1rem;
+    }
+
+    .panel {
+      grid-column: span 6;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 1.1rem 1.15rem 1.25rem;
+      animation: rise 0.85s ease both;
+    }
+
+    .panel:nth-child(1) { animation-delay: 0.12s; }
+    .panel:nth-child(2) { animation-delay: 0.18s; }
+    .panel:nth-child(3) { animation-delay: 0.24s; }
+    .panel:nth-child(4) { animation-delay: 0.3s; }
+    .panel.wide { grid-column: span 12; animation-delay: 0.36s; }
+
+    .panel h2 {
+      margin: 0 0 0.85rem;
+      font-size: 0.95rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .chart-wrap {
+      position: relative;
+      height: 280px;
+    }
+
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.75rem;
+      margin-bottom: 1.25rem;
+      animation: rise 0.8s ease 0.08s both;
+    }
+
+    .kpi {
+      padding: 1rem 1.05rem;
+      border-radius: var(--radius);
+      border: 1px solid var(--line);
+      background: var(--card);
+      box-shadow: var(--shadow);
+    }
+
+    .kpi .label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .kpi .value {
+      margin-top: 0.35rem;
+      font-family: var(--mono);
+      font-size: 1.35rem;
+      font-weight: 500;
+      color: var(--teal-deep);
+    }
+
+    .kpi .sub {
+      margin-top: 0.2rem;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+    }
+
+    th, td {
+      padding: 0.65rem 0.75rem;
+      text-align: left;
+      border-bottom: 1px solid var(--line);
+      white-space: nowrap;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      background: #eef4f0;
+      font-size: 0.7rem;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    tr:hover td { background: rgba(15, 122, 101, 0.05); }
+
+    td.mono { font-family: var(--mono); font-size: 0.8rem; }
+
+    .empty {
+      padding: 2rem;
+      text-align: center;
+      color: var(--muted);
+    }
+
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 900px) {
+      .panel, .panel.wide { grid-column: span 12; }
+      .kpis { grid-template-columns: repeat(2, 1fr); }
+      .field { min-width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">LLVM · vLLM</div>
+      <h1>Model benchmarks</h1>
+      <p class="lede">
+        Compare throughput and latency across models and serve configs.
+        Data loads from <code>results.csv</code>.
+      </p>
+    </header>
+
+    <div class="toolbar">
+      <div class="field">
+        <label for="modelFilter">Models</label>
+        <select id="modelFilter" multiple size="1"></select>
+      </div>
+      <div class="field">
+        <label for="metricSelect">Bar metric</label>
+        <select id="metricSelect">
+          <option value="output_token_throughput">Output tok/s</option>
+          <option value="total_token_throughput">Total tok/s</option>
+          <option value="request_throughput">Request/s</option>
+          <option value="mean_ttft_ms">Mean TTFT (ms)</option>
+          <option value="p99_ttft_ms">P99 TTFT (ms)</option>
+          <option value="mean_tpot_ms">Mean TPOT (ms)</option>
+          <option value="p99_tpot_ms">P99 TPOT (ms)</option>
+          <option value="mean_itl_ms">Mean ITL (ms)</option>
+        </select>
+      </div>
+      <button type="button" class="ghost" id="reloadBtn">Reload CSV</button>
+      <label class="file-btn">
+        Load CSV…
+        <input type="file" id="fileInput" accept=".csv,text/csv" />
+      </label>
+    </div>
+
+    <p class="status" id="status">Loading results.csv…</p>
+
+    <div class="kpis" id="kpis" hidden></div>
+
+    <div class="grid">
+      <section class="panel">
+        <h2>Throughput comparison</h2>
+        <div class="chart-wrap"><canvas id="barChart"></canvas></div>
+      </section>
+      <section class="panel">
+        <h2>Latency comparison</h2>
+        <div class="chart-wrap"><canvas id="latencyChart"></canvas></div>
+      </section>
+      <section class="panel">
+        <h2>Output tok/s vs mean TTFT</h2>
+        <div class="chart-wrap"><canvas id="scatterChart"></canvas></div>
+      </section>
+      <section class="panel">
+        <h2>Config footprint</h2>
+        <div class="chart-wrap"><canvas id="configChart"></canvas></div>
+      </section>
+      <section class="panel wide">
+        <h2>All runs</h2>
+        <div class="table-wrap" id="tableWrap">
+          <div class="empty">No rows yet.</div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const COLORS = [
+      "#0f7a65", "#c45c26", "#3d4f5f", "#8b5a2b", "#2f6f8f",
+      "#6b4f7a", "#4a7c59", "#b45309", "#1f4e5f", "#7a5c45",
+    ];
+
+    const NUMERIC = [
+      "max_model_len", "gpu_memory_utilization", "max_num_seqs",
+      "tensor_parallel_size", "gpu_count", "input_len", "output_len", "num_prompts",
+      "request_throughput", "output_token_throughput", "total_token_throughput",
+      "mean_ttft_ms", "median_ttft_ms", "p99_ttft_ms",
+      "mean_tpot_ms", "median_tpot_ms", "p99_tpot_ms",
+      "mean_itl_ms", "benchmark_duration_s",
+    ];
+
+    let rows = [];
+    let charts = {};
+
+    const el = (id) => document.getElementById(id);
+
+    function parseCsv(text) {
+      const lines = text.replace(/^\uFEFF/, "").trim().split(/\r?\n/);
+      if (lines.length < 2) return [];
+      const headers = splitCsvLine(lines[0]);
+      return lines.slice(1).filter(Boolean).map((line) => {
+        const cells = splitCsvLine(line);
+        const obj = {};
+        headers.forEach((h, i) => {
+          let v = cells[i] ?? "";
+          if (NUMERIC.includes(h) && v !== "") {
+            const n = Number(v);
+            obj[h] = Number.isFinite(n) ? n : v;
+          } else {
+            obj[h] = v;
+          }
+        });
+        return obj;
+      });
+    }
+
+    function splitCsvLine(line) {
+      const out = [];
+      let cur = "";
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') {
+            cur += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (ch === "," && !inQuotes) {
+          out.push(cur);
+          cur = "";
+        } else {
+          cur += ch;
+        }
+      }
+      out.push(cur);
+      return out;
+    }
+
+    function labelFor(row, index) {
+      const shortGpu = (row.gpu_names || "")
+        .split(";")
+        .map((n) => n.replace(/^NVIDIA GeForce\s+/i, "").replace(/^NVIDIA\s+/i, "").trim())
+        .filter(Boolean);
+      const gpuLabel = shortGpu.length
+        ? (row.gpu_count > 1 ? `${row.gpu_count}× ${[...new Set(shortGpu)].join("+")}` : shortGpu[0])
+        : (row.gpu_count != null && row.gpu_count !== "" ? `${row.gpu_count} GPU` : null);
+      const cfg = [
+        gpuLabel,
+        row.gpu_ids ? `ids=${row.gpu_ids}` : null,
+        row.max_num_seqs != null && row.max_num_seqs !== "" ? `seqs=${row.max_num_seqs}` : null,
+        row.max_model_len != null && row.max_model_len !== "" ? `ctx=${row.max_model_len}` : null,
+        row.input_len != null ? `in=${row.input_len}` : null,
+        row.output_len != null ? `out=${row.output_len}` : null,
+      ].filter(Boolean).join(" · ");
+      return `${row.model || "model"} #${index + 1}${cfg ? ` (${cfg})` : ""}`;
+    }
+
+    function selectedModels() {
+      const sel = el("modelFilter");
+      const picked = [...sel.selectedOptions].map((o) => o.value);
+      if (!picked.length) return [...new Set(rows.map((r) => r.model))];
+      return picked;
+    }
+
+    function filteredRows() {
+      const models = new Set(selectedModels());
+      return rows.filter((r) => models.has(r.model));
+    }
+
+    function fmt(n, digits = 1) {
+      if (n == null || n === "" || Number.isNaN(Number(n))) return "—";
+      return Number(n).toLocaleString(undefined, {
+        maximumFractionDigits: digits,
+        minimumFractionDigits: Number.isInteger(Number(n)) ? 0 : Math.min(digits, 1),
+      });
+    }
+
+    function destroyCharts() {
+      Object.values(charts).forEach((c) => c.destroy());
+      charts = {};
+    }
+
+    function colorAt(i) {
+      return COLORS[i % COLORS.length];
+    }
+
+    function renderKpis(data) {
+      const box = el("kpis");
+      if (!data.length) {
+        box.hidden = true;
+        return;
+      }
+      const bestOut = [...data].sort(
+        (a, b) => (b.output_token_throughput || 0) - (a.output_token_throughput || 0)
+      )[0];
+      const bestTtft = [...data].sort(
+        (a, b) => (a.mean_ttft_ms || Infinity) - (b.mean_ttft_ms || Infinity)
+      )[0];
+      const avgOut =
+        data.reduce((s, r) => s + (r.output_token_throughput || 0), 0) / data.length;
+      box.hidden = false;
+      box.innerHTML = `
+        <div class="kpi">
+          <div class="label">Runs shown</div>
+          <div class="value">${data.length}</div>
+          <div class="sub">${selectedModels().length} model(s)</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Best output tok/s</div>
+          <div class="value">${fmt(bestOut.output_token_throughput)}</div>
+          <div class="sub">${bestOut.model}</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Best mean TTFT</div>
+          <div class="value">${fmt(bestTtft.mean_ttft_ms)} ms</div>
+          <div class="sub">${bestTtft.model}</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Avg output tok/s</div>
+          <div class="value">${fmt(avgOut)}</div>
+          <div class="sub">across filtered runs</div>
+        </div>`;
+    }
+
+    function renderCharts(data) {
+      destroyCharts();
+      const labels = data.map((r, i) => labelFor(r, i));
+      const metric = el("metricSelect").value;
+      const metricLabel = el("metricSelect").selectedOptions[0].text;
+
+      charts.bar = new Chart(el("barChart"), {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [{
+            label: metricLabel,
+            data: data.map((r) => r[metric] ?? null),
+            backgroundColor: data.map((_, i) => colorAt(i)),
+            borderRadius: 8,
+            maxBarThickness: 42,
+          }],
+        },
+        options: chartOpts(metricLabel),
+      });
+
+      charts.latency = new Chart(el("latencyChart"), {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [
+            {
+              label: "Mean TTFT",
+              data: data.map((r) => r.mean_ttft_ms ?? null),
+              backgroundColor: "#0f7a65",
+              borderRadius: 6,
+              maxBarThickness: 28,
+            },
+            {
+              label: "P99 TTFT",
+              data: data.map((r) => r.p99_ttft_ms ?? null),
+              backgroundColor: "#c45c26",
+              borderRadius: 6,
+              maxBarThickness: 28,
+            },
+            {
+              label: "Mean TPOT",
+              data: data.map((r) => r.mean_tpot_ms ?? null),
+              backgroundColor: "#3d4f5f",
+              borderRadius: 6,
+              maxBarThickness: 28,
+            },
+          ],
+        },
+        options: chartOpts("ms"),
+      });
+
+      const byModel = {};
+      data.forEach((r, i) => {
+        (byModel[r.model] ||= []).push({ x: r.mean_ttft_ms, y: r.output_token_throughput, i, r });
+      });
+      charts.scatter = new Chart(el("scatterChart"), {
+        type: "scatter",
+        data: {
+          datasets: Object.entries(byModel).map(([model, pts], mi) => ({
+            label: model,
+            data: pts.map((p) => ({ x: p.x, y: p.y, row: p.r })),
+            backgroundColor: colorAt(mi),
+            pointRadius: 7,
+            pointHoverRadius: 9,
+          })),
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: "bottom", labels: { boxWidth: 12, font: { family: "DM Sans" } } },
+            tooltip: {
+              callbacks: {
+                label(ctx) {
+                  const r = ctx.raw.row;
+                  return `${r.model}: ${fmt(r.output_token_throughput)} tok/s @ ${fmt(r.mean_ttft_ms)} ms TTFT`;
+                },
+              },
+            },
+          },
+          scales: {
+            x: {
+              title: { display: true, text: "Mean TTFT (ms)", font: { family: "DM Sans" } },
+              grid: { color: "rgba(26,36,33,0.06)" },
+            },
+            y: {
+              title: { display: true, text: "Output tok/s", font: { family: "DM Sans" } },
+              grid: { color: "rgba(26,36,33,0.06)" },
+            },
+          },
+        },
+      });
+
+      charts.config = new Chart(el("configChart"), {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [
+            {
+              label: "gpu_count",
+              data: data.map((r) => r.gpu_count ?? null),
+              backgroundColor: "#0f7a65",
+              borderRadius: 6,
+              maxBarThickness: 28,
+            },
+            {
+              label: "max_num_seqs",
+              data: data.map((r) => r.max_num_seqs ?? null),
+              backgroundColor: "#2f6f8f",
+              borderRadius: 6,
+              maxBarThickness: 28,
+            },
+            {
+              label: "gpu_mem_util ×100",
+              data: data.map((r) =>
+                r.gpu_memory_utilization != null ? r.gpu_memory_utilization * 100 : null
+              ),
+              backgroundColor: "#8b5a2b",
+              borderRadius: 6,
+              maxBarThickness: 28,
+            },
+          ],
+        },
+        options: chartOpts("config"),
+      });
+    }
+
+    function chartOpts(yTitle) {
+      return {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: yTitle === "ms" || yTitle === "config", position: "bottom", labels: { boxWidth: 12, font: { family: "DM Sans" } } },
+        },
+        scales: {
+          x: {
+            ticks: {
+              maxRotation: 45,
+              minRotation: 0,
+              autoSkip: true,
+              font: { family: "IBM Plex Mono", size: 10 },
+              callback(value) {
+                const label = this.getLabelForValue(value);
+                return label.length > 28 ? label.slice(0, 26) + "…" : label;
+              },
+            },
+            grid: { display: false },
+          },
+          y: {
+            title: { display: true, text: yTitle, font: { family: "DM Sans" } },
+            grid: { color: "rgba(26,36,33,0.06)" },
+            beginAtZero: true,
+          },
+        },
+      };
+    }
+
+    function renderTable(data) {
+      const wrap = el("tableWrap");
+      if (!data.length) {
+        wrap.innerHTML = `<div class="empty">No rows match the current filter.</div>`;
+        return;
+      }
+      const cols = [
+        ["timestamp", "Time"],
+        ["model", "Model"],
+        ["gpu_count", "GPUs"],
+        ["gpu_ids", "GPU IDs"],
+        ["gpu_names", "GPU names"],
+        ["max_model_len", "Ctx"],
+        ["gpu_memory_utilization", "GPU util"],
+        ["max_num_seqs", "Seqs"],
+        ["tensor_parallel_size", "TP"],
+        ["input_len", "In"],
+        ["output_len", "Out"],
+        ["request_throughput", "Req/s"],
+        ["output_token_throughput", "Out tok/s"],
+        ["total_token_throughput", "Total tok/s"],
+        ["mean_ttft_ms", "TTFT"],
+        ["p99_ttft_ms", "P99 TTFT"],
+        ["mean_tpot_ms", "TPOT"],
+        ["notes", "Notes"],
+      ];
+      const head = cols.map(([, title]) => `<th>${title}</th>`).join("");
+      const body = data
+        .map((r) => {
+          const cells = cols
+            .map(([key]) => {
+              let v = r[key];
+              if (key === "gpu_memory_utilization" && v !== "" && v != null) {
+                v = fmt(Number(v) * 100, 0) + "%";
+              } else if (NUMERIC.includes(key)) {
+                v = fmt(v, key.includes("throughput") ? 1 : 1);
+              }
+              const mono = key !== "model" && key !== "notes" ? " mono" : "";
+              return `<td class="${mono}">${v ?? "—"}</td>`;
+            })
+            .join("");
+          return `<tr>${cells}</tr>`;
+        })
+        .join("");
+      wrap.innerHTML = `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+    }
+
+    function populateModelFilter() {
+      const sel = el("modelFilter");
+      const models = [...new Set(rows.map((r) => r.model))].sort();
+      const prev = new Set([...sel.selectedOptions].map((o) => o.value));
+      sel.innerHTML = models
+        .map((m) => `<option value="${escapeAttr(m)}" ${prev.has(m) || !prev.size ? "selected" : ""}>${escapeHtml(m)}</option>`)
+        .join("");
+      sel.size = Math.min(4, Math.max(1, models.length));
+    }
+
+    function escapeHtml(s) {
+      return String(s)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    function escapeAttr(s) {
+      return escapeHtml(s);
+    }
+
+    function refresh() {
+      const data = filteredRows();
+      renderKpis(data);
+      renderCharts(data);
+      renderTable(data);
+    }
+
+    function setStatus(msg, isError = false) {
+      const s = el("status");
+      s.textContent = msg;
+      s.classList.toggle("error", isError);
+    }
+
+    function applyRows(parsed, source) {
+      rows = parsed;
+      populateModelFilter();
+      refresh();
+      setStatus(`Loaded ${rows.length} run(s) from ${source}`);
+    }
+
+    async function loadDefaultCsv() {
+      try {
+        const res = await fetch("./results.csv", { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const text = await res.text();
+        applyRows(parseCsv(text), "results.csv");
+      } catch (err) {
+        setStatus(
+          `Could not fetch results.csv (${err.message}). Serve this folder or use “Load CSV…”. Example: python3 -m http.server 8765`,
+          true
+        );
+      }
+    }
+
+    el("modelFilter").addEventListener("change", refresh);
+    el("metricSelect").addEventListener("change", refresh);
+    el("reloadBtn").addEventListener("click", loadDefaultCsv);
+    el("fileInput").addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      applyRows(parseCsv(await file.text()), file.name);
+    });
+
+    loadDefaultCsv();
+  </script>
+</body>
+</html>
