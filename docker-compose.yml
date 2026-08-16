@@ -11,32 +11,34 @@ services:
       HF_HOME: /models/huggingface
       HUGGING_FACE_HUB_CACHE: /models/huggingface/hub
       HF_TOKEN: ${HF_TOKEN:-}
+      NVIDIA_VISIBLE_DEVICES: ${NVIDIA_VISIBLE_DEVICES:-all}
       VLLM_USE_DEEP_GEMM: "0"
       VLLM_USE_FLASHINFER_SAMPLER: "1"
+      VLLM_MEMORY_PROFILER_ESTIMATE_CUDAGRAPHS: ${VLLM_MEMORY_PROFILER_ESTIMATE_CUDAGRAPHS:-1}
       OMP_NUM_THREADS: "4"
     gpus: all
     ipc: host
     command:
       - ${VLLM_MODEL:-/models/QuantTrio/Qwen3.6-35B-A3B-AWQ}
       - --served-model-name
-      - ${VLLM_SERVED_NAME:-Qwen3.6-35B-A3B-ripper}
+      - ${VLLM_SERVED_NAME:-Qwen3.6-35B-A3B}
       - --host
       - "0.0.0.0"
       - --tensor-parallel-size
-      - "2"
+      - ${VLLM_TENSOR_PARALLEL_SIZE:-2}
       - --disable-custom-all-reduce
       - --port
       - "8000"
       - --dtype
       - auto
       - --kv-cache-dtype
-      - "auto"
+      - ${VLLM_KV_CACHE_DTYPE:-auto}
       - --max-model-len
       - ${VLLM_MAX_MODEL_LEN:-60000}
       - --gpu-memory-utilization
       - ${VLLM_GPU_MEMORY_UTILIZATION:-0.92}
       - --max-num-seqs
-      - ${VLLM_MAX_NUM_SEQS:-16}
+      - ${VLLM_MAX_NUM_SEQS:-32}
       - --max-num-batched-tokens
       - ${VLLM_MAX_NUM_BATCHED_TOKENS:-8192}
       - --enable-prefix-caching

@@ -299,7 +299,8 @@
       <div class="field">
         <label for="metricSelect">Bar metric</label>
         <select id="metricSelect">
-          <option value="output_token_throughput">Output tok/s</option>
+          <option value="output_token_throughput">Aggregate out tok/s</option>
+          <option value="single_stream_tps">Single-stream tok/s</option>
           <option value="total_token_throughput">Total tok/s</option>
           <option value="request_throughput">Request/s</option>
           <option value="mean_ttft_ms">Mean TTFT (ms)</option>
@@ -356,6 +357,7 @@
       "max_model_len", "gpu_memory_utilization", "max_num_seqs",
       "tensor_parallel_size", "gpu_count", "input_len", "output_len", "num_prompts",
       "request_throughput", "output_token_throughput", "total_token_throughput",
+      "single_stream_tps",
       "mean_ttft_ms", "median_ttft_ms", "p99_ttft_ms",
       "mean_tpot_ms", "median_tpot_ms", "p99_tpot_ms",
       "mean_itl_ms", "benchmark_duration_s",
@@ -673,7 +675,8 @@
         ["input_len", "In"],
         ["output_len", "Out"],
         ["request_throughput", "Req/s"],
-        ["output_token_throughput", "Out tok/s"],
+        ["output_token_throughput", "Agg out tok/s"],
+        ["single_stream_tps", "Single tok/s"],
         ["total_token_throughput", "Total tok/s"],
         ["mean_ttft_ms", "TTFT"],
         ["p99_ttft_ms", "P99 TTFT"],
