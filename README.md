@@ -42,6 +42,21 @@ Copy `.env.example` to `.env`. Main variables:
 
 Compose also enables FlashInfer attention, prefix caching, chunked prefill, Qwen tool-call and reasoning parsers, and `tensor-parallel-size=2`.
 
+## Hermes networking
+
+vLLM joins a shared Docker network named `inference` (also referenced by `../hermes`). From the Hermes container, use the Compose service hostname:
+
+```yaml
+# in Hermes config.yaml (HERMES_HOME)
+model:
+  provider: custom
+  model: Qwen3.6-35B-A3B
+  base_url: http://vllm:8000/v1
+  api_key: "none"
+```
+
+Start LLVM first so the `inference` network exists, then start Hermes.
+
 ## Scripts
 
 ### `scripts/download-model.sh`
