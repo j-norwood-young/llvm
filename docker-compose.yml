@@ -1,8 +1,72 @@
 services:
+  lmcache:
+    image: ${LMCACHE_IMAGE:-lmcache/standalone:latest}
+    container_name: lmcache
+    restart: unless-stopped
+    # CUDA 13.0 stack (matches lmcache/vllm-openai:latest). Driver reports CUDA 13.2.
+    # For CUDA 12.9 hosts use lmcache/standalone tags from the cu129 channel instead.
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthcheck')",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    environment:
+      NVIDIA_VISIBLE_DEVICES: ${NVIDIA_VISIBLE_DEVICES:-all}
+      LMCACHE_LOG_LEVEL: ${LMCACHE_LOG_LEVEL:-INFO}
+    gpus: all
+    # Isolated IPC (see command) removes the need for ipc: host / network_mode: host.
+    networks:
+      - default
+    ports:
+      # HTTP management / health (optional host access)
+      - "${LMCACHE_HTTP_PORT:-8080}:8080"
+    command:
+      - /opt/venv/bin/lmcache
+      - server
+      - --host
+      - "0.0.0.0"
+      - --port
+      - "${LMCACHE_PORT:-5555}"
+      - --http-host
+      - "0.0.0.0"
+      - --http-port
+      - "8080"
+      - --l1-size-gb
+      - "${LMCACHE_L1_SIZE_GB:-20}"
+      - --eviction-policy
+      - "${LMCACHE_EVICTION_POLICY:-LRU}"
+      - --max-workers
+      - "${LMCACHE_MAX_WORKERS:-4}"
+      # Required for Qwen3.5/3.6/3.8 hybrid (Mamba/GDN + full attention).
+      - --separate-object-groups
+      # Must match vLLM's unified attention block size (check startup log:
+      # "Setting attention block size to N tokens"). Qwen3.6-35B-A3B uses 1056.
+      - --chunk-size
+      - "${LMCACHE_CHUNK_SIZE:-1056}"
+      - --isolated-ipc
+
   vllm:
-    image: vllm/vllm-openai:latest
+    image: ${VLLM_IMAGE:-lmcache/vllm-openai:latest}
     container_name: vllm
     restart: unless-stopped
+    depends_on:
+      lmcache:
+        condition: service_started
+    # Tensor-parallel NCCL/SHM needs more than Docker's default 64 MiB /dev/shm.
+    shm_size: ${VLLM_SHM_SIZE:-2gb}
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 300s
     ports:
       - "${VLLM_PORT:-8000}:8000"
     volumes:
@@ -16,8 +80,8 @@ services:
       VLLM_USE_FLASHINFER_SAMPLER: "1"
       VLLM_MEMORY_PROFILER_ESTIMATE_CUDAGRAPHS: ${VLLM_MEMORY_PROFILER_ESTIMATE_CUDAGRAPHS:-1}
       OMP_NUM_THREADS: "4"
+      VLLM_USE_RUST_FRONTEND: "1"
     gpus: all
-    ipc: host
     networks:
       - default
       - inference
@@ -42,10 +106,14 @@ services:
       - ${VLLM_GPU_MEMORY_UTILIZATION:-0.92}
       - --max-num-seqs
       - ${VLLM_MAX_NUM_SEQS:-32}
+      # Hybrid recipe: prefer 2N-1 (e.g. 2111 when N=1056) for finest cache reuse.
       - --max-num-batched-tokens
-      - ${VLLM_MAX_NUM_BATCHED_TOKENS:-8192}
+      - ${VLLM_MAX_NUM_BATCHED_TOKENS:-2111}
       - --enable-prefix-caching
       - --enable-chunked-prefill
+      # Required for GDN / hybrid Qwen3.5–3.8 (does not support mamba-cache-mode=all).
+      - --mamba-cache-mode
+      - align
       - --attention-backend
       - FLASHINFER
       - --language-model-only
@@ -55,6 +123,10 @@ services:
       - qwen3_coder
       - --reasoning-parser
       - qwen3
+      # MP connector → standalone lmcache service (CUDA 13 image ships LMCache).
+      # isolated_ipc keeps bridge networking so Hermes can still use http://vllm:8000.
+      - --kv-transfer-config
+      - '{"kv_connector":"LMCacheMPConnector","kv_connector_module_path":"lmcache.integration.vllm.lmcache_mp_connector","kv_role":"kv_both","kv_connector_extra_config":{"lmcache.mp.host":"lmcache","lmcache.mp.port":${LMCACHE_PORT:-5555},"lmcache.mp.isolated_ipc":true}}'
 
 # Shared with Hermes (../hermes) so agents can reach this API as http://vllm:8000/v1
 networks:
