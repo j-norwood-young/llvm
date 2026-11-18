@@ -16,7 +16,7 @@ PORT="${VLLM_PORT:-8000}"
 BASE_URL="${VLLM_BENCH_BASE_URL:-http://127.0.0.1:${PORT}}"
 MODEL="${VLLM_SERVED_NAME:-Qwen3.6-35B-A3B}"
 # Local weights path *inside* the container (same layout as the Compose server).
-TOKENIZER="${VLLM_MODEL:-/models/QuantTrio/Qwen3.6-35B-A3B-AWQ}"
+TOKENIZER="${VLLM_MODEL:-/models/Intel/Qwen3.6-35B-A3B-int4-mixed-AutoRound}"
 MODELS_DIR="${MODELS_DIR:-${ROOT}/models}"
 INPUT_LEN="${VLLM_BENCH_INPUT_LEN:-512}"
 OUTPUT_LEN="${VLLM_BENCH_OUTPUT_LEN:-256}"

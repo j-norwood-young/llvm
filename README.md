@@ -2,7 +2,7 @@
 
 LLVM is a Docker Compose setup and helper scripts for running LLMs with [vLLM](https://github.com/vllm-project/vllm) and [LMCache](https://docs.lmcache.ai/). It is tuned for **Qwen3.6 MoE** (hybrid GDN) across **two RTX 3090s** (tensor parallel size 2).
 
-Default model: `QuantTrio/Qwen3.6-35B-A3B-AWQ`, served as an OpenAI-compatible API on port 8000. KV cache is offloaded/shared via an LMCache MP server.
+Default model: `Intel/Qwen3.6-35B-A3B-int4-mixed-AutoRound`, served as an OpenAI-compatible API on port 8000. KV cache is offloaded/shared via an LMCache MP server.
 
 ## Requirements
 
@@ -38,7 +38,7 @@ Copy `.env.example` to `.env`. Main variables:
 | Variable | Default | Description |
 | --- | --- | --- |
 | `MODELS_DIR` | `./models` | Host directory mounted at `/models` |
-| `VLLM_MODEL` | `/models/QuantTrio/Qwen3.6-35B-A3B-AWQ` | Model path inside the container |
+| `VLLM_MODEL` | `/models/Intel/Qwen3.6-35B-A3B-int4-mixed-AutoRound` | Model path inside the container |
 | `VLLM_SERVED_NAME` | `Qwen3.6-35B-A3B` | Name exposed by the OpenAI API |
 | `VLLM_PORT` | `8000` | Host port |
 | `VLLM_MAX_MODEL_LEN` | `60000` | Max context length |
@@ -128,7 +128,7 @@ Start LLVM first so the `inference` network exists, then start Hermes. In WebUI,
 
 ### `scripts/download-model.sh`
 
-Downloads a Hugging Face model into `MODELS_DIR` (default: `QuantTrio/Qwen3.6-35B-A3B-AWQ`).
+Downloads a Hugging Face model into `MODELS_DIR` (default: `Intel/Qwen3.6-35B-A3B-int4-mixed-AutoRound`).
 
 ```bash
 # Optional overrides

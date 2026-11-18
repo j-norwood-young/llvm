@@ -10,7 +10,7 @@ if [[ -f "${ROOT}/.env" ]]; then
 fi
 
 MODELS_DIR="${MODELS_DIR:-${ROOT}/models}"
-MODEL_ID="${VLLM_MODEL_ID:-QuantTrio/Qwen3.6-35B-A3B-AWQ}"
+MODEL_ID="${VLLM_MODEL_ID:-Intel/Qwen3.6-35B-A3B-int4-mixed-AutoRound}"
 DEST="${MODELS_DIR}/${MODEL_ID}"
 API_URL="https://huggingface.co/api/models/${MODEL_ID}/tree/main?recursive=1"
 BASE_URL="https://huggingface.co/${MODEL_ID}/resolve/main"
