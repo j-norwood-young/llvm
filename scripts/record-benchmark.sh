@@ -109,15 +109,21 @@ flag_value_from() {
   return 1
 }
 
+# Which server container is running: vLLM, or llama.cpp (docker-compose.qwen4.yml).
+CONTAINER="$(docker ps --format '{{.Names}}' 2>/dev/null | grep -xE 'vllm|qwen4-single|qwen4-dual' | head -n1 || true)"
+CONTAINER="${CONTAINER:-vllm}"
+LLAMA=""
+[[ "${CONTAINER}" == qwen4-* ]] && LLAMA=1
+
 LIVE_CMD=""
-if command -v docker >/dev/null 2>&1 && docker ps --format '{{.Names}}' 2>/dev/null | grep -qx 'vllm'; then
+if command -v docker >/dev/null 2>&1 && docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "${CONTAINER}"; then
   LIVE_CMD="$(
-    docker inspect vllm --format '{{range .Config.Cmd}}{{println .}}{{end}}' 2>/dev/null || true
+    docker inspect "${CONTAINER}" --format '{{range .Config.Cmd}}{{println .}}{{end}}' 2>/dev/null || true
   )"
 fi
 
 COMPOSE_CMD=""
-if command -v docker >/dev/null 2>&1; then
+if [[ -z "${LLAMA}" ]] && command -v docker >/dev/null 2>&1; then
   COMPOSE_CMD="$(
     (cd "${ROOT}" && docker compose config --format json 2>/dev/null) \
       | python3 -c '
@@ -159,8 +165,22 @@ fi
 [[ -n "${LIVE_SERVED_NAME}" ]] && MODEL="${LIVE_SERVED_NAME}"
 [[ -n "${LIVE_MODEL_PATH}" && "${LIVE_MODEL_PATH}" == /models/* ]] && TOKENIZER="${LIVE_MODEL_PATH}"
 
-# Defaults only if nothing resolved.
-TP_SIZE="${TP_SIZE:-2}"
+MODEL_PATH="${TOKENIZER}"
+
+if [[ -n "${LLAMA}" ]]; then
+  BASE_URL="${VLLM_BENCH_BASE_URL:-http://127.0.0.1:$(docker port "${CONTAINER}" 8000/tcp | head -n1 | sed 's/.*://')}"
+  MODEL="$(resolve_flag --alias)"
+  MODEL_PATH="$(resolve_flag --model)"
+  MAX_MODEL_LEN="$(resolve_flag --ctx-size)"
+  MAX_NUM_SEQS="$(resolve_flag --parallel)"
+  GPU_MEM_UTIL=""
+  TP_SIZE=""  # layer split, not tensor parallel; GPUs come from the container
+  TOKENIZER="$(docker inspect "${CONTAINER}" --format '{{range .Config.Env}}{{println .}}{{end}}' \
+    | sed -n 's/^BENCH_TOKENIZER=//p')"
+else
+  # Defaults only if nothing resolved.
+  TP_SIZE="${TP_SIZE:-2}"
+fi
 
 SAFE_MODEL="$(echo "${MODEL}" | tr '/ ' '__')"
 RESULT_JSON="result-${SAFE_MODEL}-${STAMP}.json"
@@ -169,9 +189,9 @@ SINGLE_JSON="result-${SAFE_MODEL}-${STAMP}-single.json"
 HOST_SINGLE="${RAW_DIR}/${SINGLE_JSON}"
 
 # Always prefer the running container's visible devices when present.
-if command -v docker >/dev/null 2>&1 && docker ps --format '{{.Names}}' 2>/dev/null | grep -qx 'vllm'; then
+if command -v docker >/dev/null 2>&1 && docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "${CONTAINER}"; then
   LIVE_NVD="$(
-    docker inspect vllm --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null \
+    docker inspect "${CONTAINER}" --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null \
       | sed -n 's/^NVIDIA_VISIBLE_DEVICES=//p' | head -n1 || true
   )"
   if [[ -n "${LIVE_NVD}" ]]; then
@@ -186,8 +206,8 @@ fi
 # Discover which GPUs the serve stack can see (container first, then host).
 detect_gpus() {
   local smi_cmd=()
-  if docker ps --format '{{.Names}}' 2>/dev/null | grep -qx 'vllm'; then
-    smi_cmd=(docker exec vllm nvidia-smi)
+  if docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "${CONTAINER}"; then
+    smi_cmd=(docker exec "${CONTAINER}" nvidia-smi)
   elif command -v nvidia-smi >/dev/null 2>&1; then
     smi_cmd=(nvidia-smi)
   else
@@ -306,7 +326,7 @@ fi
 append_row() {
   local json_path="$1"
   local single_path="$2"
-  python3 - "${json_path}" "${single_path}" "${CSV}" "${MODEL}" "${TOKENIZER}" \
+  python3 - "${json_path}" "${single_path}" "${CSV}" "${MODEL}" "${MODEL_PATH}" \
     "${MAX_MODEL_LEN}" "${GPU_MEM_UTIL}" "${MAX_NUM_SEQS}" "${TP_SIZE}" \
     "${GPU_COUNT}" "${GPU_IDS}" "${GPU_NAMES}" \
     "${INPUT_LEN}" "${OUTPUT_LEN}" "${NUM_PROMPTS}" "${REQUEST_RATE}" \

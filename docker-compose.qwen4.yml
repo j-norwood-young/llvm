@@ -1,0 +1,61 @@
+# Qwen4-35B-A3B on llama.cpp (Unsloth GGUFs). Serves on port 8100.
+# Needs the GPUs, so stop the vLLM stack first.
+#
+#   docker compose -f docker-compose.qwen4.yml --profile single up -d   # 4-bit, one RTX 3090
+#   docker compose -f docker-compose.qwen4.yml --profile dual up -d     # 6-bit, two RTX 3090s
+#
+# Settings follow https://unsloth.ai/docs/models/qwen4, except --lazy-mode: "off" keeps the
+# n-gram table in RAM (11.5 GB for 4-bit, 21.8 GB for 6-bit). Reading it from disk ("on") gave
+# 16-26 tok/s on this host instead of 130.
+name: qwen4
+
+x-llama: &llama
+  # CUDA 12 build: the server-cuda13 image needs CUDA >= 13.5 (this host has 13.2).
+  image: ${LLAMA_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda}
+  restart: unless-stopped
+  healthcheck:
+    test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+    interval: 30s
+    timeout: 10s
+    retries: 3
+    start_period: 300s
+  ports:
+    - "${QWEN4_PORT:-8100}:8000"
+  volumes:
+    - ${MODELS_DIR:-./models}:/models:ro
+  environment: &env
+    # Read by scripts/record-benchmark.sh (GGUF folders have no HF tokenizer).
+    BENCH_TOKENIZER: /models/Qwen/Qwen4-35B-A3B/tokenizer-compat
+
+services:
+  single:
+    <<: *llama
+    profiles: [single]
+    container_name: qwen4-single
+    gpus:
+      - driver: nvidia
+        device_ids: ["${QWEN4_SINGLE_GPU:-0}"]
+    command: >
+      --model /models/unsloth/Qwen4-35B-A3B-GGUF/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf
+      --alias Qwen4-35B-A3B-IQ4_XS
+      --ctx-size ${QWEN4_SINGLE_CTX:-65536} --parallel ${QWEN4_SINGLE_PARALLEL:-4} --kv-unified
+      --host 0.0.0.0 --port 8000 --n-gpu-layers 99
+      --load-mode mmap --lazy-mode off --override-tensor per_layer_token_embd=CPU
+      --spec-type draft-mtp --spec-draft-n-max 2
+      --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0
+
+  dual:
+    <<: *llama
+    profiles: [dual]
+    container_name: qwen4-dual
+    gpus:
+      - driver: nvidia
+        device_ids: ["0", "1"]
+    command: >
+      --model /models/unsloth/Qwen4-35B-A3B-GGUF/UD-Q6_K_XL/Qwen4-35B-A3B-UD-Q6_K_XL-00001-of-00002.gguf
+      --alias Qwen4-35B-A3B-Q6_K_XL
+      --ctx-size ${QWEN4_DUAL_CTX:-262144} --parallel ${QWEN4_DUAL_PARALLEL:-8} --kv-unified
+      --host 0.0.0.0 --port 8000 --n-gpu-layers 99
+      --load-mode mmap --lazy-mode off --override-tensor per_layer_token_embd=CPU
+      --spec-type draft-mtp --spec-draft-n-max 2
+      --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0

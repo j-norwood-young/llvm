@@ -84,6 +84,24 @@ docker compose up -d --force-recreate lmcache vllm
 
 MP mode wiring follows the [quickstart](https://docs.lmcache.ai/getting_started/quickstart.html) / [deployment guide](https://docs.lmcache.ai/mp/deployment.html): vLLM connects to service hostname `lmcache` with `lmcache.mp.isolated_ipc=true` (no `network_mode: host`).
 
+## Qwen4 (llama.cpp)
+
+`docker-compose.qwen4.yml` runs Qwen4-35B-A3B from [Unsloth's GGUFs](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF), on one or two RTX 3090s. The API is at `http://localhost:8100` (`QWEN4_PORT`). It needs the GPUs, so stop the vLLM stack first, and only run one profile at a time.
+
+| Profile | Quant | GPUs | Context (shared) | RAM for n-gram table |
+| --- | --- | --- | --- | --- |
+| `single` | 4-bit `UD-IQ4_XS` | 1 | 64K | 11.5 GB |
+| `dual` | 6-bit `UD-Q6_K_XL` | 2 | 256K | 21.8 GB |
+
+```bash
+VLLM_MODEL_ID=unsloth/Qwen4-35B-A3B-GGUF VLLM_MODEL_INCLUDE='^UD-(IQ4_XS|Q6_K_XL)/' ./scripts/download-model.sh
+# Tokenizer, only needed for benchmarks
+VLLM_MODEL_ID=Qwen/Qwen4-35B-A3B VLLM_MODEL_INCLUDE='^tokenizer-compat/' ./scripts/download-model.sh
+
+docker compose -f docker-compose.qwen4.yml --profile dual up -d     # or: --profile single
+docker compose -f docker-compose.qwen4.yml --profile dual down
+```
+
 ## Hermes networking
 
 vLLM joins a shared Docker network named `inference` (also referenced by `../hermes`). From the Hermes container, use the Compose service hostname:
